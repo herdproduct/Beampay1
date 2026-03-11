@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  firstName       String
+  lastName        String
+  avatarUrl       String?
+  primaryCurrency String    @default("USD")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions             Session[]
+  wallets              Wallet[]
+  sentTransactions     Transaction[] @relation("sender")
+  receivedTransactions Transaction[] @relation("receiver")
+  contacts             Contact[]     @relation("userContacts")
+  contactOf            Contact[]     @relation("contactUser")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Wallet {
+  id         String   @id @default(cuid())
+  userId     String
+  currency   String
+  balance    Float    @default(0)
+  isDefault  Boolean  @default(false)
+  cardNumber String?
+  cardExpiry String?
+  frozen     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outTransactions Transaction[] @relation("fromWallet")
+  inTransactions  Transaction[] @relation("toWallet")
+
+  @@unique([userId, currency])
+}
+
+model Transaction {
+  id                String   @id @default(cuid())
+  type              String
+  status            String   @default("completed")
+  amount            Float
+  currency          String
+  convertedAmount   Float?
+  convertedCurrency String?
+  fee               Float    @default(0)
+  senderId          String?
+  receiverId        String?
+  fromWalletId      String?
+  toWalletId        String?
+  category          String?
+  description       String?
+  createdAt         DateTime @default(now())
+
+  sender     User?   @relation("sender", fields: [senderId], references: [id])
+  receiver   User?   @relation("receiver", fields: [receiverId], references: [id])
+  fromWallet Wallet? @relation("fromWallet", fields: [fromWalletId], references: [id])
+  toWallet   Wallet? @relation("toWallet", fields: [toWalletId], references: [id])
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  userId    String
+  contactId String
+  nickname  String?
+  favorite  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user    User @relation("userContacts", fields: [userId], references: [id], onDelete: Cascade)
+  contact User @relation("contactUser", fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, contactId])
+}
